@@ -959,7 +959,7 @@ try{
    Collection: applications/{appId}.  Staff (admin/instructor) see ALL applications, no date limit.
    Students only read/write their own. */
 const APP_COL = 'applications';
-const ADMIN_ONLY_FIELDS = ['approved','approvedBy','approvedDate','paymentVerified','paymentVerifiedBy','paymentVerifiedDate','certReleased','certPublished','letterEmailSent','instructor','feeWaived','status','notes','appStatus'];
+const ADMIN_ONLY_FIELDS = ['approved','approvedBy','approvedDate','approvedOverride','paymentVerified','paymentVerifiedBy','paymentVerifiedDate','certReleased','certPublished','letterEmailSent','instructor','feeWaived','status','notes','appStatus'];
 let lastPushed = {}, unsubApps = null, cloudLoaded = false, cloudStatus = 'offline';
 function staffMode(){ try{ return !!(currentAdminEmail || currentInstructorEmail); }catch(e){ return false; } }
 function sigOf(a){
@@ -2920,7 +2920,7 @@ function renderAdminTable(){
       ? `<span style="color:#1c6b3a;font-weight:600;">Approved <span class="approve-tick">✓</span><br><span class="hint">by ${esc(a.approvedBy||'')}</span></span>`
       : canApprove
         ? `<button class="btn" type="button" style="width:auto;padding:.4rem .8rem;font-size:.78rem;" onclick="approveApp('${a.id}')">Approve</button>`
-        : `<span class="hint">Training incomplete</span>`;
+        : `<span class="hint">Training incomplete</span><br><button class="btn" type="button" style="width:auto;padding:.3rem .7rem;font-size:.72rem;margin-top:.25rem;background:#8a5a00;" onclick="approveApp('${a.id}')">Approve anyway</button>`;
     const paymentHtml = isFreeApp(a)
       ? `<span style="color:#1c6b3a;font-weight:700;">FREE \u2713</span><br><span class="hint">${a.feeWaived?'waived by admin':(a.freeCodeUsed?'free code'+(a.freeCodeLabel?': '+esc(a.freeCodeLabel):''):'free list')}</span>${a.feeWaived?`<br><button class="btn" type="button" style="width:auto;padding:.25rem .55rem;font-size:.7rem;margin-top:.2rem;" onclick="toggleFeeWaive('${a.id}')">Undo free</button>`:''}`
       : feeCleared(a)
@@ -2963,9 +2963,11 @@ function approveApp(id){
   setTimeout(publishCerts,300);
   const a = apps.find(x=>x.id===id);
   if(!a){ return; }
-  if(!isTrainingComplete(a)){ alert('Ye applicant abhi training complete nahi kar paya (videos/quiz/project baaki hai).'); return; }
-  if(!confirm('Approve '+a.name+"'s internship documents?")) return;
+  const incomplete = !isTrainingComplete(a);
+  if(incomplete){ if(!confirm(a.name+' ne abhi training complete nahi ki (videos/quiz/project baaki hai).\n\nPhir bhi admin override se approve karein?')) return; }
+  else if(!confirm('Approve '+a.name+"'s internship documents?")) return;
   a.approved = true;
+  a.approvedOverride = incomplete;
   a.approvedBy = currentAdminEmail || 'Admin';
   a.approvedDate = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});
   persistApps();
