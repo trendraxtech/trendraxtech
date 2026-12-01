@@ -850,12 +850,25 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
       <div id="curWeeksList" style="margin-top:.8rem;"></div>
       <button class="btn" type="button" style="width:auto;padding:.5rem 1rem;margin-top:.6rem;" onclick="addCurWeek()">+ Add week</button>
     </div>
+    <div class="panel" id="certDesk">
+      <h2 class="section-title" style="font-size:1rem;margin-bottom:.3rem;">Certificate desk</h2>
+      <p class="hint" style="margin:0 0 .6rem;">Student chuno \u2192 certificate grant karo \u2192 download karke student ko khud bhej do (email / WhatsApp). Admin ke liye fee ya training ki rok nahi hai.</p>
+      <select id="deskStudent" onchange="renderCertDesk()" style="width:100%;margin-bottom:.5rem;"></select>
+      <div id="deskInfo" class="hint" style="margin-bottom:.5rem;"></div>
+      <label style="display:flex;gap:.4rem;align-items:center;font-size:.82rem;margin-bottom:.6rem;"><input type="checkbox" id="deskWaive" style="width:auto;margin:0;"> Fee bhi FREE mark karo (student apne dashboard se bhi download kar sake)</label>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+        <button class="btn" type="button" style="width:auto;padding:.5rem .9rem;margin:0;background:#1c6b3a;" onclick="deskGrant()">\u2713 Grant certificate</button>
+        <button class="btn" type="button" style="width:auto;padding:.5rem .9rem;margin:0;" onclick="deskDownload('internship')">Internship cert</button>
+        <button class="btn" type="button" style="width:auto;padding:.5rem .9rem;margin:0;" onclick="deskDownload('completion')">Completion cert</button>
+        <button class="btn" type="button" style="width:auto;padding:.5rem .9rem;margin:0;" onclick="deskDownload('lor')">Recommendation letter</button>
+      </div>
+    </div>
     <div class="search-row2">
       <input id="adminSearch" placeholder="Search by name or college..." oninput="renderAdminTable()">
       <select id="adminTrackFilter" onchange="renderAdminTable()"><option value="">All tracks</option></select>
       <button class="btn" type="button" style="width:auto;padding:.6rem 1rem;" onclick="exportCSV()">Export CSV</button>
     </div>
-    <div class="tbl-wrap panel">
+    <div class="tbl-wrap panel" style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
       <table class="data-table" id="adminTable"></table>
     </div>
   </div>
@@ -2903,6 +2916,7 @@ function renderAdminStats(){
   $('adminTrackBreakdown').innerHTML = breakdown || '<span class="hint">Abhi koi application nahi.</span>';
 }
 function renderAdminTable(){
+  try{ renderCertDesk(); }catch(e){}
   renderRzpTests(); renderFreeList(); renderFreeCodes(); renderReferrals(); renderWorkshopsAdmin();
   renderAdminStats();
   const q=($('adminSearch').value||'').toLowerCase();
@@ -2958,6 +2972,33 @@ function isTrainingComplete(a){
   const neededLen = weeks ? weeks.length : 3;
   const videosDone = (tr.videosDone||[]).slice(0,neededLen);
   return videosDone.length===neededLen && videosDone.every(Boolean) && !!tr.quizPassed && !!tr.projectSubmitted;
+}
+function deskApp(){ const id=($('deskStudent')||{}).value; return apps.find(x=>x.id===id); }
+function renderCertDesk(){
+  const sel=$('deskStudent'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">\u2014 Student chuno \u2014</option>'+apps.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} \u00b7 ${esc(a.track)}${a.approved?' \u2713':''}</option>`).join('');
+  if(cur && apps.some(a=>a.id===cur)) sel.value=cur;
+  const a=deskApp(), info=$('deskInfo'); if(!info) return;
+  info.innerHTML = a ? `Training: <b>${isTrainingComplete(a)?'poori':'baaki'}</b> \u00b7 Fee: <b>${feeCleared(a)?(isFreeApp(a)?'FREE':'Paid'):'Unpaid'}</b> \u00b7 Certificate: <b>${a.approved?'Granted \u2713':'Not granted'}</b>` : '';
+}
+function deskGrant(){
+  const a=deskApp(); if(!a){ alert('Pehle student chuno.'); return; }
+  const incomplete=!isTrainingComplete(a);
+  if(!a.approved){
+    if(!confirm('Grant certificate to '+a.name+'?'+(incomplete?'\n\n(Training abhi poori nahi hui \u2014 admin override.)':''))) return;
+    a.approved=true; a.approvedOverride=incomplete; a.approvedBy=currentAdminEmail||'Admin';
+    a.approvedDate=new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});
+  }
+  if($('deskWaive').checked && !a.feeWaived) a.feeWaived=true;
+  a.certReleased=true;
+  persistApps(); renderAdminTable(); renderApps(); publishCerts(); renderCertDesk();
+  toast('Certificate granted: '+a.name+' \u2713');
+}
+function deskDownload(type){
+  const a=deskApp(); if(!a){ alert('Pehle student chuno.'); return; }
+  if(!a.approved){ deskGrant(); if(!a.approved) return; }
+  generateCertificate(a,type);
 }
 function approveApp(id){
   setTimeout(publishCerts,300);
