@@ -507,7 +507,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
   <div style="background:#fff;border-radius:18px;max-width:420px;width:100%;padding:2rem 1.5rem;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);">
     <h2 style="margin:0 0 .4rem;font-family:'Space Grotesk',sans-serif;color:#0b2a5b;">TrendraXTech</h2>
     <p style="margin:0 0 1.1rem;color:#4a5a57;font-size:.92rem;line-height:1.55;">Website use karne ke liye pehle Google se sign in karo. Uske baad internship form bharo.</p>
-    <button class="btn" type="button" onclick="googleSignInClick()" style="width:100%;padding:.8rem 1rem;margin:0;"><b style="font-family:Arial;">G</b>&nbsp; Sign in with Google</button>
+    <div id="gsiGate" style="display:flex;justify-content:center;min-height:44px;"></div>
+    <button id="gateFallback" class="btn" type="button" onclick="googlePopupLogin()" style="width:100%;padding:.8rem 1rem;margin:.6rem 0 0;display:none;"><b style="font-family:Arial;">G</b>&nbsp; Sign in with Google</button>
     <div id="siteGatePreview" style="display:none;margin-top:.8rem;"><button class="btn" type="button" onclick="previewLogin()" style="width:auto;padding:.5rem 1.1rem;background:#fff;color:#0b2a5b;border:1.5px dashed #0b2a5b;box-shadow:none;">Preview login</button></div>
     <p class="hint" style="margin:1rem 0 0;">Popup block ho to allow karo ya dobara dabao.</p>
   </div>
@@ -2573,6 +2574,7 @@ function showGoogleBlockedNotice(){
     }
   });
   if($('googleBtn')) $('googleBtn').style.display = '';
+  if($('gateFallback')) $('gateFallback').style.display = '';
 }
 function markGoogleBlocked(){ showGoogleBlockedNotice(); }
 // Watchdog: some ad-blockers silently drop the request without ever firing onerror —
@@ -2598,6 +2600,8 @@ function initGoogleSignIn(){
       // this is exactly the gap that silently broke login before (render blocked by an ad-blocker ≠ render failed loudly).
       $('googleBtn').style.display = ok ? 'none' : '';
     }
+    const gOk = renderSafe($('gsiGate'), {theme:'filled_blue', size:'large', text:'signin_with', width:280});
+    if($('gateFallback')) $('gateFallback').style.display = gOk ? 'none' : '';
     renderSafe($('gsiAdmin'), btnOpts);
     renderSafe($('gsiInstructor'), btnOpts);
   }catch(e){ /* GSI blocked (ad-blocker/Brave Shields/offline) — manual fallback stays visible */ }
@@ -2613,7 +2617,8 @@ function signOutGoogle(){ try{ localStorage.removeItem('trendra_user'); }catch(e
 function googleSignInClick(){
   if(window.google && google.accounts && google.accounts.id){
     try{
-      google.accounts.id.prompt(n=>{ if(n.isNotDisplayed() || n.isSkippedMoment()) googlePopupLogin(); });
+      let shown=false; google.accounts.id.prompt(n=>{ shown=true; if(n.isNotDisplayed() || n.isSkippedMoment()) googlePopupLogin(); });
+      setTimeout(()=>{ if(!isSignedIn() && !shown) googlePopupLogin(); },1500);
       return;
     }catch(e){}
   }
